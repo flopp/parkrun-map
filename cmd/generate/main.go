@@ -1382,7 +1382,7 @@ func main() {
 	for _, event := range events {
 		osmEvents = append(osmEvents, osm.EventTrack{EventID: event.Id, Coord: event.Coords, Tracks: event.Tracks})
 	}
-	osmNearby, err := osm.LoadNearbyToiletsFromPBF(*osmPbfFile, osmEvents)
+	osmNearby, err := osm.LoadNearbyToiletsFromPBF(*osmPbfFile, filepath.Join(*downloadDir, "pbf"), osmEvents)
 	if err != nil {
 		log.Printf("while loading nearby OSM data from %s: %v", *osmPbfFile, err)
 	}

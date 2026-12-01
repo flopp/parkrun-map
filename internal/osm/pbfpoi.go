@@ -1,11 +1,13 @@
 package osm
 
 import (
+	"encoding/gob"
 	"fmt"
 	"io"
 	"log"
 	"math"
 	"os"
+	"path/filepath"
 	"runtime"
 	"sort"
 	"time"
@@ -292,8 +294,8 @@ type EventTrack struct {
 // LoadNearbyToiletsFromPBF loads node- and way-mapped "amenity=toilets" from
 // the given .osm.pbf file, then returns nearby toilets for every event, using
 // a 100m buffer around each event's track instead of querying Overpass.
-func LoadNearbyToiletsFromPBF(pbfPath string, events []EventTrack) (map[string]Nearby, error) {
-	idx, err := loadToiletPBFIndex(pbfPath)
+func LoadNearbyToiletsFromPBF(pbfPath, cacheDir string, events []EventTrack) (map[string]Nearby, error) {
+	idx, err := loadToiletPBFIndexCached(pbfPath, cacheDir)
 	if err != nil {
 		return nil, err
 	}
@@ -315,6 +317,90 @@ func LoadNearbyToiletsFromPBF(pbfPath string, events []EventTrack) (map[string]N
 	}
 	log.Printf("PBF: found %d toilet(s) across %d event(s)", totalToilets, len(events))
 	return results, nil
+}
+
+// pbfCacheVersion must be bumped whenever the extraction logic or the cached
+// format changes.
+const pbfCacheVersion = 1
+
+type cachedPOI struct {
+	ID    int64
+	Lat   float64
+	Lon   float64
+	Tags  map[string]string
+	IsWay bool
+}
+
+type pbfCache struct {
+	Version int
+	Path    string
+	Size    int64
+	ModUnix int64
+	POIs    []cachedPOI
+}
+
+// loadToiletPBFIndexCached returns the toilet index, reusing a cache file in
+// cacheDir as long as the PBF file (path, size, mtime) is unchanged.
+func loadToiletPBFIndexCached(path, cacheDir string) (*PBFIndex, error) {
+	if path == "" {
+		path = defaultPBFPath
+	}
+	if cacheDir == "" {
+		return loadToiletPBFIndex(path)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, fmt.Errorf("opening PBF file %s: %w", path, err)
+	}
+	cacheFile := filepath.Join(cacheDir, "toilets.gob")
+
+	if f, err := os.Open(cacheFile); err == nil {
+		var c pbfCache
+		err := gob.NewDecoder(f).Decode(&c)
+		f.Close()
+		if err == nil && c.Version == pbfCacheVersion && c.Path == path && c.Size == info.Size() && c.ModUnix == info.ModTime().UnixNano() {
+			pois := make([]pbfPOI, len(c.POIs))
+			for i, p := range c.POIs {
+				pois[i] = pbfPOI{id: p.ID, lat: p.Lat, lon: p.Lon, tags: p.Tags, isWay: p.IsWay}
+			}
+			log.Printf("PBF: loaded %d toilet(s) from cache %s", len(pois), cacheFile)
+			return &PBFIndex{pois: pois}, nil
+		}
+		log.Printf("PBF: cache %s is stale or unreadable, reparsing", cacheFile)
+	}
+
+	idx, err := loadToiletPBFIndex(path)
+	if err != nil {
+		return nil, err
+	}
+
+	c := pbfCache{Version: pbfCacheVersion, Path: path, Size: info.Size(), ModUnix: info.ModTime().UnixNano(), POIs: make([]cachedPOI, len(idx.pois))}
+	for i, p := range idx.pois {
+		c.POIs[i] = cachedPOI{ID: p.id, Lat: p.lat, Lon: p.lon, Tags: p.tags, IsWay: p.isWay}
+	}
+	if err := writePBFCache(cacheFile, &c); err != nil {
+		log.Printf("PBF: could not write cache %s: %v", cacheFile, err)
+	}
+	return idx, nil
+}
+
+func writePBFCache(cacheFile string, c *pbfCache) error {
+	if err := os.MkdirAll(filepath.Dir(cacheFile), 0o755); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(cacheFile), "toilets-*.tmp")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if err := gob.NewEncoder(tmp).Encode(c); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), cacheFile)
 }
 
 type taggedWay struct {
