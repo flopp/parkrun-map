@@ -1,9 +1,16 @@
 # parkrun-map
-A map showing all parkruns in Germany
+A map and list showing all parkruns in Germany - including additional information for individual parkruns, e.g. date of first event, number of participants in latest event, social media links, toilets near the course.
 
 https://parkruns.de
 
 ![Map with details](https://raw.githubusercontent.com/flopp/parkrun-map/main/data/screenshots/map-details.png)
+
+Technology:
+
+* styling: [Blades CSS](https://blades.dev/)
+* mapping: [Leaflet](https://leafletjs.com/)
+* data storage: [Google Sheets](https://www.google.com/sheets/about/)
+* backend: none; static site generation with a custom [Go](https://go.dev/) based generator
 
 
 ## List of all covered parkruns:
