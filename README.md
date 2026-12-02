@@ -25,12 +25,13 @@ Technology:
 - [Dreiländergarten parkrun / Weil am Rhein](https://parkruns.de/dreilaendergarten)
 - [Ebenberg parkrun / Landau in der Pfalz](https://parkruns.de/ebenberg)
 - [Ehrenbreitstein parkrun / Koblenz](https://parkruns.de/ehrenbreitstein) - archived
+- [Elsenzufer parkrun / Eppingen](https://parkruns.de/elsenzufer)
 - [Emmerwiesen parkrun / Bad Pyrmont](https://parkruns.de/emmerwiesen)
 - [Friedrichsau parkrun / Ulm](https://parkruns.de/friedrichsau)
 - [Fuldaaue parkrun / Fulda](https://parkruns.de/fuldaaue)
 - [Georgengarten parkrun / Hannover](https://parkruns.de/georgengarten)
 - [Globe parkrun / Schwäbisch Hall](https://parkruns.de/globe)
-- [Großer Spektesee parkrun / Berlin](https://parkruns.de/grosserspektesee) - planned
+- [Großer Spektesee parkrun / Berlin Spandau](https://parkruns.de/grosserspektesee)
 - [Grüner Weg parkrun / Bad Urach](https://parkruns.de/gruenerweg) - archived
 - [Hasenheide parkrun / Berlin](https://parkruns.de/hasenheide)
 - [Havelkanal parkrun / Hennigsdorf](https://parkruns.de/havelkanal)
@@ -56,6 +57,7 @@ Technology:
 - [Maaraue parkrun / Wiesbaden](https://parkruns.de/maaraue)
 - [Mattheiser Weiher parkrun / Trier](https://parkruns.de/mattheiserweiher)
 - [Mauerweg parkrun / Berlin](https://parkruns.de/mauerweg)
+- [Mondscheinwiese parkrun / Essen](https://parkruns.de/mondscheinwiese)
 - [Monrepos parkrun / Ludwigsburg](https://parkruns.de/monrepos)
 - [Moorbek parkrun / Norderstedt](https://parkruns.de/moorbek)
 - [Naturlehrpfad parkrun, Wetzlar / Wetzlar](https://parkruns.de/naturlehrpfadwetzlar)
@@ -94,6 +96,7 @@ Technology:
 - [Uerdinger Stadtpark parkrun / Krefeld](https://parkruns.de/uerdingerstadtpark)
 - [Unisee parkrun / Bremen](https://parkruns.de/unisee)
 - [Volksgarten parkrun / Düsseldorf](https://parkruns.de/volksgarten)
+- [Wasserwerk Oberwerth parkrun / Koblenz](https://parkruns.de/wasserwerkoberwerth)
 - [Werdersee parkrun / Bremen](https://parkruns.de/werdersee)
 - [Wertwiesen parkrun / Heilbronn](https://parkruns.de/wertwiesen)
 - [Westpark parkrun / München](https://parkruns.de/westpark)
