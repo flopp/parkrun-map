@@ -1,11 +1,12 @@
 {{template "header.html" .}}        
     <main class="container">
         <h1>
-            Alle parkrun Standorte in Deutschland
+            Alle offiziellen parkrun Standorte in Deutschland
         </h1>
         <article>
             Es gibt momentan {{.ActiveEvents}} aktive{{if or .PlannedEvents .ArchivedEvents}} (und {{if .PlannedEvents}}{{.PlannedEvents}} geplante & {{end}}{{.ArchivedEvents}} archivierte){{end}} parkrun Standorte in Deutschland.<br>
-            Hier ist die Liste aller deutschen parkruns.<br>
+            Hier ist die Liste aller deutschen parkruns mit relevanten Informationen.<br>
+            Eine Liste möglicher zukünftiger parkrun Standorte gibt es auf <a href="planned.html">unserer Übersicht geplanter parkruns</a>.
         </article>
 
         <blockquote>
