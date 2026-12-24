@@ -1698,14 +1698,36 @@ func main() {
 				"longitude": event.Coords.Lon,
 			}
 		}
-		renderData.setStructuredData(
+		schemas := []map[string]interface{}{
 			place,
 			breadcrumbSchema(
 				map[string]string{"name": "Startseite", "url": canonical("")},
 				map[string]string{"name": "Alle Standorte", "url": canonical("liste.html")},
 				map[string]string{"name": event.FixedName()},
 			),
-		)
+		}
+		if event.Active() || event.Planned() {
+			schedule := map[string]interface{}{
+				"@type":            "Schedule",
+				"repeatFrequency":  "P1W",
+				"byDay":            "https://schema.org/Saturday",
+				"startTime":        "09:00:00",
+				"scheduleTimezone": "Europe/Berlin",
+			}
+			if first, err := time.Parse("02.01.2006", strings.TrimSpace(event.First())); err == nil {
+				schedule["startDate"] = first.Format("2006-01-02")
+			}
+			schemas = append(schemas, map[string]interface{}{
+				"@type":         "Event",
+				"@id":           canonicalUrl + "#event",
+				"name":          event.FixedName(),
+				"url":           canonicalUrl,
+				"location":      map[string]interface{}{"@id": canonicalUrl + "#location"},
+				"eventStatus":   "https://schema.org/EventScheduled",
+				"eventSchedule": schedule,
+			})
+		}
+		renderData.setStructuredData(schemas...)
 		if err := renderData.render(output.Path(file), t.Path("parkrun.html"), t.Path("header.html"), t.Path("footer.html"), t.Path("tail.html")); err != nil {
 			panic(fmt.Errorf("while rendering '%s': %v", file, err))
 		}
