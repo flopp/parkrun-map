@@ -1714,10 +1714,7 @@ func main() {
 				"startTime":        "09:00:00",
 				"scheduleTimezone": "Europe/Berlin",
 			}
-			if first, err := time.Parse("02.01.2006", strings.TrimSpace(event.First())); err == nil {
-				schedule["startDate"] = first.Format("2006-01-02")
-			}
-			schemas = append(schemas, map[string]interface{}{
+			eventSchema := map[string]interface{}{
 				"@type":         "Event",
 				"@id":           canonicalUrl + "#event",
 				"name":          event.FixedName(),
@@ -1725,7 +1722,13 @@ func main() {
 				"location":      map[string]interface{}{"@id": canonicalUrl + "#location"},
 				"eventStatus":   "https://schema.org/EventScheduled",
 				"eventSchedule": schedule,
-			})
+			}
+			if first, err := time.Parse("02.01.2006", strings.TrimSpace(event.First())); err == nil {
+				startDate := first.Format("2006-01-02")
+				schedule["startDate"] = startDate
+				eventSchema["startDate"] = startDate
+			}
+			schemas = append(schemas, eventSchema)
 		}
 		renderData.setStructuredData(schemas...)
 		if err := renderData.render(output.Path(file), t.Path("parkrun.html"), t.Path("header.html"), t.Path("footer.html"), t.Path("tail.html")); err != nil {
