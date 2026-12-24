@@ -1581,7 +1581,7 @@ func main() {
 	if err := renderData.render(output.Path("index.html"), t.Path("index.html"), t.Path("header.html"), t.Path("footer.html"), t.Path("tail.html")); err != nil {
 		panic(fmt.Errorf("while rendering 'index.html': %v", err))
 	}
-	renderData.set("Alle parkrun Standorte in Deutschland", "Alle parkrun Standorte in Deutschland.", canonical("liste.html"), formatDate(latestEventUpdate), "list")
+	renderData.set("parkrun Deutschland: Alle Standorte & Teilnehmerzahlen", "Alle parkrun-Standorte in Deutschland mit Ort, Bundesland, letztem Lauf und Teilnehmerzahlen. Jetzt Standorte und Rangliste vergleichen.", canonical("liste.html"), formatDate(latestEventUpdate), "list")
 	listItems := make([]map[string]interface{}, 0, len(events))
 	for position, event := range events {
 		listItems = append(listItems, map[string]interface{}{
