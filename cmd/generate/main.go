@@ -1567,12 +1567,12 @@ func main() {
 	}
 
 	t := PathBuilder(filepath.Join(*dataDir, "templates"))
-	renderData.set("Karte mit allen parkrun Standorten in Deutschland", "Alle parkrun Standorte in Deutschland auf einer Karte", canonical(""), formatDate(latestEventUpdate), "map")
+	renderData.set("parkrun Deutschland – Alle Standorte & interaktive Karte", "Alle parkrun-Standorte in Deutschland auf einer interaktiven Karte: Strecken, Teilnehmerzahlen, Ergebnisse und Infos zu jedem Event.", canonical(""), formatDate(latestEventUpdate), "map")
 	renderData.setStructuredData(
 		map[string]interface{}{
 			"@type":       "WebSite",
 			"@id":         canonical("#website"),
-			"name":        "Alle parkruns in Deutschland",
+			"name":        "parkrun Deutschland – Alle Standorte & Karte",
 			"url":         canonical(""),
 			"description": renderData.Description,
 			"inLanguage":  "de",
@@ -1671,8 +1671,8 @@ func main() {
 
 	for _, event := range events {
 		renderData.Event = event
-		title := fmt.Sprintf("%s, %s", event.FixedName(), event.FixedLocation())
-		description := fmt.Sprintf("Alle Infos zum %s in %s; Strecke, Karte, Statistiken und wichtige Links", event.FixedName(), event.FixedLocation())
+		title := fmt.Sprintf("%s %s – parkrun mit Streckenkarte & Statistiken", event.FixedName(), event.FixedLocation())
+		description := fmt.Sprintf("%s in %s: Streckenkarte, Teilnehmerzahlen, Ergebnisse und alle Infos zum kostenlosen 5km-Lauf.", event.FixedName(), event.FixedLocation())
 		file := fmt.Sprintf("%s.html", event.Id)
 		canonicalUrl := eventURL(event.Id)
 		renderData.set(title, description, canonicalUrl, formatDate(event.UpdatedAt()), "list")
