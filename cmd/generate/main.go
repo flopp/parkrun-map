@@ -1715,11 +1715,17 @@ func main() {
 				"scheduleTimezone": "Europe/Berlin",
 			}
 			eventSchema := map[string]interface{}{
-				"@type":         "Event",
-				"@id":           canonicalUrl + "#event",
-				"name":          event.FixedName(),
-				"url":           canonicalUrl,
-				"location":      map[string]interface{}{"@id": canonicalUrl + "#location"},
+				"@type":       "Event",
+				"@id":         canonicalUrl + "#event",
+				"name":        event.FixedName(),
+				"description": description,
+				"url":         canonicalUrl,
+				"location":    map[string]interface{}{"@id": canonicalUrl + "#location"},
+				"organizer": map[string]interface{}{
+					"@type": "Organization",
+					"name":  "parkrun",
+					"url":   "https://www.parkrun.com.de/",
+				},
 				"eventStatus":   "https://schema.org/EventScheduled",
 				"eventSchedule": schedule,
 			}
