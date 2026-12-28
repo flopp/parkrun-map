@@ -1,12 +1,10 @@
-html.has-two-navbars-fixed-top {
-    padding-top: 3.25rem;
-}
-
 .site-brand {
     display: flex;
     flex-direction: row;
+    align-items: flex-start;
     text-decoration: none;
     color: inherit;
+    margin-right: 1em;
 }
 
 .site-brand-logo {
@@ -24,23 +22,6 @@ html.has-two-navbars-fixed-top {
 
 .cancellation-label {
     vertical-align: top;
-}
-
-@media screen and (max-width: 1023px) {
-    html.has-two-navbars-fixed-top {
-        padding-top: 6.5rem;
-    }
-}
-
-.navbar.z-top {
-    z-index: 9999;
-}
-
-.navbar-brand img {
-    width: var(--bulma-navbar-height);
-    height: var(--bulma-navbar-height);
-    max-height: var(--bulma-navbar-height);
-    margin-right: .5rem;
 }
 
 #parkrun-map {
@@ -280,4 +261,8 @@ a[href^="https://"]::after
         align-content: flex-start;
         justify-content: start;
     }
+}
+
+nav ul li {
+    padding-bottom: 0;
 }
