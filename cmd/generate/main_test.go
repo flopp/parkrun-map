@@ -80,6 +80,58 @@ func TestAlphabetEventGroupsAndArticleContent(t *testing.T) {
 	}
 }
 
+func TestCitiesWithoutAndArticleContent(t *testing.T) {
+	sheet := [][]string{
+		{"NAME", "SIZE", "PARKRUN"},
+		{"Berlin", "3700577", "1"},
+		{"Duisburg", "500810", "0"},
+		{"Wuppertal", "357243", "0"},
+	}
+	cities, err := parseCitiesWithout(sheet)
+	if err != nil {
+		t.Fatalf("parseCitiesWithout() error = %v", err)
+	}
+	if got, want := len(cities), 2; got != want {
+		t.Fatalf("parseCitiesWithout() returned %d cities, want %d", got, want)
+	}
+	if got, want := cities[0].Name, "Duisburg"; got != want {
+		t.Errorf("first city = %q, want %q", got, want)
+	}
+	if got, want := cities[0].Size, 500810; got != want {
+		t.Errorf("first city size = %d, want %d", got, want)
+	}
+
+	content, err := os.ReadFile("../../data/articles/grosse-staedte-ohne-parkrun/content.html")
+	if err != nil {
+		t.Fatalf("ReadFile() article content error = %v", err)
+	}
+	data := RenderData{CitiesWithout: cities}
+	tmpl, err := data.TemplateStr(string(content))
+	if err != nil {
+		t.Fatalf("TemplateStr() error = %v", err)
+	}
+	var rendered bytes.Buffer
+	if err := tmpl.Execute(&rendered, data); err != nil {
+		t.Fatalf("Execute() article content error = %v", err)
+	}
+	got := rendered.String()
+	for _, want := range []string{
+		`<strong>Duisburg</strong> (501000 Einwohner)`,
+		`<strong>Wuppertal</strong> (357000 Einwohner)`,
+		`Bevölkerungszahlen stammen von <a href="https://www.wikidata.org/">Wikidata</a> und sind auf die nächsten 1.000 gerundet`,
+		`href="/articles/neuen-parkrun-starten.html"`,
+		`href="/articles/course-design.html"`,
+		`href="/articles/helferrollen.html"`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("rendered article content does not contain %q", want)
+		}
+	}
+	if strings.Contains(got, "<strong>Berlin</strong>") {
+		t.Error("rendered article content unexpectedly includes a city with a parkrun")
+	}
+}
+
 type testSitemapURL struct {
 	Loc string `xml:"loc"`
 }
@@ -157,6 +209,52 @@ func TestWriteHtaccessRedirectsArticleIndex(t *testing.T) {
 	}
 }
 
+func TestBreadcrumbs(t *testing.T) {
+	event := &parkrun.Event{Id: "aachen", Name: "Aachen parkrun"}
+	article := &Article{Title: "Artikel Titel"}
+	tests := []struct {
+		name string
+		data RenderData
+		want []Breadcrumb
+	}{
+		{name: "home", data: RenderData{Nav: "map"}},
+		{
+			name: "list",
+			data: RenderData{Nav: "list"},
+			want: []Breadcrumb{{Name: "Startseite", Url: "/"}, {Name: "Alle Standorte"}},
+		},
+		{
+			name: "event",
+			data: RenderData{Nav: "list", Event: event},
+			want: []Breadcrumb{{Name: "Startseite", Url: "/"}, {Name: "Alle Standorte", Url: "/liste.html"}, {Name: "Aachen parkrun"}},
+		},
+		{
+			name: "articles",
+			data: RenderData{Nav: "articles"},
+			want: []Breadcrumb{{Name: "Startseite", Url: "/"}, {Name: "Artikel"}},
+		},
+		{
+			name: "article",
+			data: RenderData{Nav: "articles", Article: article},
+			want: []Breadcrumb{{Name: "Startseite", Url: "/"}, {Name: "Artikel", Url: "/articles/"}, {Name: "Artikel Titel"}},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := tt.data.Breadcrumbs()
+			if len(got) != len(tt.want) {
+				t.Fatalf("Breadcrumbs() returned %d items, want %d: %#v", len(got), len(tt.want), got)
+			}
+			for i := range tt.want {
+				if got[i] != tt.want[i] {
+					t.Errorf("Breadcrumb %d = %#v, want %#v", i, got[i], tt.want[i])
+				}
+			}
+		})
+	}
+}
+
 func TestRender404Page(t *testing.T) {
 	tempDir := t.TempDir()
 	outputFile := filepath.Join(tempDir, "404.html")
@@ -184,6 +282,15 @@ func TestRender404Page(t *testing.T) {
 	}
 	if !strings.Contains(got, `<meta name="robots" content="noindex">`) {
 		t.Fatalf("404 page did not include noindex: %s", got)
+	}
+	for _, want := range []string{
+		`<nav aria-label="breadcrumb">`,
+		`<a href="/">Startseite</a>`,
+		`<span aria-current="page">Seite nicht gefunden</span>`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("404 page did not include breadcrumb %q: %s", want, got)
+		}
 	}
 	if len(data.CanonicalUrls) != 0 {
 		t.Fatalf("404 page unexpectedly added a sitemap URL: %#v", data.CanonicalUrls)

@@ -37,11 +37,17 @@ type CanonicalUrl struct {
 	Updated string
 }
 
+type Breadcrumb struct {
+	Name string
+	Url  string
+}
+
 type RenderData struct {
 	Config            *Config
 	Event             *parkrun.Event
 	Events            []*parkrun.Event
 	AlphabetEvents    []AlphabetEventGroup
+	CitiesWithout     []CityWithout
 	PlannedDataTermin []*PlannedData
 	PlannedDataTest   []*PlannedData
 	PlannedDataOther  []*PlannedData
@@ -68,6 +74,15 @@ type RenderData struct {
 type AlphabetEventGroup struct {
 	Letter string
 	Events []*parkrun.Event
+}
+
+type CityWithout struct {
+	Name string
+	Size int
+}
+
+func (c CityWithout) RoundedSize() int {
+	return (c.Size + 500) / 1000 * 1000
 }
 
 func alphabetEventGroups(events []*parkrun.Event) []AlphabetEventGroup {
@@ -119,6 +134,45 @@ func (data *RenderData) set(title, description, canonical, updated string, nav s
 	data.Canonical = canonical
 	data.Updated = updated
 	data.Nav = nav
+}
+
+func (data RenderData) Breadcrumbs() []Breadcrumb {
+	if data.Nav == "map" {
+		return nil
+	}
+
+	items := []Breadcrumb{{Name: "Startseite", Url: "/"}}
+	switch data.Nav {
+	case "list":
+		if data.Event != nil {
+			return append(items,
+				Breadcrumb{Name: "Alle Standorte", Url: "/liste.html"},
+				Breadcrumb{Name: data.Event.FixedName()},
+			)
+		}
+		items = append(items, Breadcrumb{Name: "Alle Standorte"})
+	case "articles":
+		if data.Article != nil {
+			return append(items,
+				Breadcrumb{Name: "Artikel", Url: "/articles/"},
+				Breadcrumb{Name: data.Article.Title},
+			)
+		}
+		items = append(items, Breadcrumb{Name: "Artikel"})
+	case "planned":
+		items = append(items, Breadcrumb{Name: "Geplante parkruns"})
+	case "info":
+		items = append(items, Breadcrumb{Name: "Info"})
+	case "datenschutz":
+		items = append(items, Breadcrumb{Name: "Datenschutz"})
+	case "impressum":
+		items = append(items, Breadcrumb{Name: "Impressum"})
+	case "404":
+		items = append(items, Breadcrumb{Name: "Seite nicht gefunden"})
+	default:
+		return nil
+	}
+	return items
 }
 
 func (data *RenderData) setStructuredData(schemas ...map[string]interface{}) {
@@ -397,7 +451,7 @@ func (data RenderData) writeLLMSTxt(filePath string) error {
 		"Technologies:\n" +
 		"- Leaflet (maps)\n" +
 		"- DataTables (tables)\n" +
-		"- PicoCSS (design)\n" +
+		"- Blades CSS (design)\n" +
 		"\n" +
 		"Contact: see Legal notice (/impressum.html)\n" +
 		"Last updated: " + data.Timestamp + "\n"
@@ -717,20 +771,49 @@ func plannedDataFromEvent(event *parkrun.Event) *PlannedData {
 	}
 }
 
-func loadGoogleSheetsData(apiKey, sheetsId string) (map[string]*parkrun.ParkrunInfo, []PlannedData, error) {
+func parseCitiesWithout(sheet [][]string) ([]CityWithout, error) {
+	columns, err := googlesheetswrapper.ExtractHeader(sheet, []string{"NAME", "SIZE", "PARKRUN"}, false)
+	if err != nil {
+		return nil, fmt.Errorf("extracting header from citieswithout sheet: %w", err)
+	}
+
+	cities := make([]CityWithout, 0)
+	for i, row := range sheet[1:] {
+		name := strings.TrimSpace(val(columns, row, "NAME"))
+		hasParkrun, err := strconv.ParseBool(strings.TrimSpace(val(columns, row, "PARKRUN")))
+		if err != nil {
+			return nil, fmt.Errorf("parsing PARKRUN in citieswithout row %d: %w", i+2, err)
+		}
+		if hasParkrun {
+			continue
+		}
+
+		size, err := strconv.Atoi(strings.TrimSpace(val(columns, row, "SIZE")))
+		if err != nil {
+			return nil, fmt.Errorf("parsing SIZE in citieswithout row %d: %w", i+2, err)
+		}
+		if name == "" {
+			return nil, fmt.Errorf("missing NAME in citieswithout row %d", i+2)
+		}
+		cities = append(cities, CityWithout{Name: name, Size: size})
+	}
+	return cities, nil
+}
+
+func loadGoogleSheetsData(apiKey, sheetsId string) (map[string]*parkrun.ParkrunInfo, []PlannedData, []CityWithout, error) {
 	ctx := context.Background()
 	client, err := googlesheetswrapper.New(apiKey, sheetsId)
 	if err != nil {
-		return nil, nil, fmt.Errorf("creating sheets client: %w", err)
+		return nil, nil, nil, fmt.Errorf("creating sheets client: %w", err)
 	}
 	allSheets, err := client.ReadAll(ctx)
 	if err != nil {
-		return nil, nil, fmt.Errorf("reading all sheets: %w", err)
+		return nil, nil, nil, fmt.Errorf("reading all sheets: %w", err)
 	}
 
 	sheet, found := allSheets["data"]
 	if !found {
-		return nil, nil, fmt.Errorf("sheet 'data' not found")
+		return nil, nil, nil, fmt.Errorf("sheet 'data' not found")
 	}
 
 	// parse & validate columns
@@ -741,7 +824,7 @@ func loadGoogleSheetsData(apiKey, sheetsId string) (map[string]*parkrun.ParkrunI
 		"link1", "link2", "link3", "link4", "link5"},
 		false)
 	if err != nil {
-		return nil, nil, fmt.Errorf("extracting header: %w", err)
+		return nil, nil, nil, fmt.Errorf("extracting header: %w", err)
 	}
 
 	parkrunInfos := make(map[string]*parkrun.ParkrunInfo)
@@ -750,7 +833,7 @@ func loadGoogleSheetsData(apiKey, sheetsId string) (map[string]*parkrun.ParkrunI
 		updatedStr := val(columns, row, "updated")
 		updated, err := time.Parse("2006-01-02", updatedStr)
 		if err != nil {
-			return nil, nil, fmt.Errorf("parsing updated date in row %d: %w", i+2, err)
+			return nil, nil, nil, fmt.Errorf("parsing updated date in row %d: %w", i+2, err)
 		}
 		name := val(columns, row, "name")
 		city := val(columns, row, "city")
@@ -802,7 +885,7 @@ func loadGoogleSheetsData(apiKey, sheetsId string) (map[string]*parkrun.ParkrunI
 			if linkStr != "" {
 				link, err := parkrun.ParseLink(linkStr)
 				if err != nil {
-					return nil, nil, fmt.Errorf("parsing link in row %d: %w", i+2, err)
+					return nil, nil, nil, fmt.Errorf("parsing link in row %d: %w", i+2, err)
 				}
 				links = append(links, link)
 			}
@@ -831,11 +914,11 @@ func loadGoogleSheetsData(apiKey, sheetsId string) (map[string]*parkrun.ParkrunI
 
 	plannedSheet, found := allSheets["planned"]
 	if !found {
-		return nil, nil, fmt.Errorf("sheet 'planned' not found")
+		return nil, nil, nil, fmt.Errorf("sheet 'planned' not found")
 	}
 	plannedColumns, err := googlesheetswrapper.ExtractHeader(plannedSheet, []string{"name", "city", "state", "description", "status", "added", "start", "link1", "link2", "link3"}, false)
 	if err != nil {
-		return nil, nil, fmt.Errorf("extracting header from planned sheet: %w", err)
+		return nil, nil, nil, fmt.Errorf("extracting header from planned sheet: %w", err)
 	}
 
 	for _, row := range plannedSheet[1:] {
@@ -850,7 +933,7 @@ func loadGoogleSheetsData(apiKey, sheetsId string) (map[string]*parkrun.ParkrunI
 		for _, key := range []string{"link1", "link2", "link3"} {
 			link, err := parkrun.ParseLink(val(plannedColumns, row, key))
 			if err != nil {
-				return nil, nil, fmt.Errorf("parsing %s in planned sheet: %w", key, err)
+				return nil, nil, nil, fmt.Errorf("parsing %s in planned sheet: %w", key, err)
 			}
 			if link.IsValid() {
 				links = append(links, link)
@@ -868,7 +951,16 @@ func loadGoogleSheetsData(apiKey, sheetsId string) (map[string]*parkrun.ParkrunI
 		})
 	}
 
-	return parkrunInfos, plannedData, nil
+	citiesSheet, found := allSheets["citieswithout"]
+	if !found {
+		return nil, nil, nil, fmt.Errorf("sheet 'citieswithout' not found")
+	}
+	citiesWithout, err := parseCitiesWithout(citiesSheet)
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("parsing citieswithout sheet: %w", err)
+	}
+
+	return parkrunInfos, plannedData, citiesWithout, nil
 }
 
 type SummaryData struct {
@@ -1069,6 +1161,7 @@ func main() {
 
 	// fetch data from Google Sheets
 	var parkrun_infos map[string]*parkrun.ParkrunInfo
+	var citiesWithout []CityWithout
 	var plannedDataTermin []*PlannedData
 	var plannedDataTest []*PlannedData
 	var plannedDataOther []*PlannedData
@@ -1077,10 +1170,11 @@ func main() {
 		panic(fmt.Errorf("while reading config file %s: %v", *configFile, err))
 	} else if err := unmarshalConfig(configContent, &config); err != nil {
 		panic(fmt.Errorf("while parsing config file %s: %v", *configFile, err))
-	} else if googleInfos, planned, err := loadGoogleSheetsData(config.Google.ApiKey, config.Google.SheetsId); err != nil {
+	} else if googleInfos, planned, cities, err := loadGoogleSheetsData(config.Google.ApiKey, config.Google.SheetsId); err != nil {
 		panic(fmt.Errorf("while loading Google Sheets data: %v", err))
 	} else {
 		parkrun_infos = googleInfos
+		citiesWithout = cities
 		for _, p := range planned {
 			if p.Status == "termin" {
 				plannedDataTermin = append(plannedDataTermin, &p)
@@ -1393,13 +1487,13 @@ func main() {
 		event.OSMNearby = osmNearby[event.Id]
 	}
 
-	// fetch external assets (bulma, leaflet)
+	// fetch external assets (blades css, leaflet)
 
 	// renovate: datasource=npm depName=leaflet
 	leaflet_version := "1.9.4"
 
 	leaflet_url := PathBuilder(fmt.Sprintf("https://unpkg.com/leaflet@%s", leaflet_version))
-	picocss_url := PathBuilder("https://cdn.jsdelivr.net/npm/@picocss/pico@2/css")
+	bladescss_url := PathBuilder("https://cdn.jsdelivr.net/npm/@sveti/blades@3/css")
 
 	// download leaflet
 	utils.MustDownloadFileIfOlder(leaflet_url.Path("dist/leaflet.js"), download.Path("leaflet", "leaflet.js"), fileAge1w)
@@ -1408,8 +1502,8 @@ func main() {
 	utils.MustDownloadFileIfOlder(leaflet_url.Path("dist/images/marker-icon-2x.png"), download.Path("leaflet", "marker-icon-2x.png"), fileAge1w)
 	utils.MustDownloadFileIfOlder(leaflet_url.Path("dist/images/marker-shadow.png"), download.Path("leaflet", "marker-shadow.png"), fileAge1w)
 
-	// download picocss
-	utils.MustDownloadFileIfOlder(picocss_url.Path("pico.min.css"), download.Path("picocss", "pico.css"), fileAge1w)
+	// download blades css
+	utils.MustDownloadFileIfOlder(bladescss_url.Path("blades.min.css"), download.Path("blades", "blades.css"), fileAge1w)
 
 	// download umami
 	if config.UmamiWebsiteID != "" {
@@ -1433,8 +1527,8 @@ func main() {
 	datatables_js_url := fmt.Sprintf("https://cdn.datatables.net/%s/js/dataTables.min.js", datatables_version)
 	utils.MustDownloadFileIfOlder(datatables_css_url, download.Path("datatables", "dataTables.dataTables.min.css"), fileAge1w)
 	utils.MustDownloadFileIfOlder(datatables_js_url, download.Path("datatables", "dataTables.min.js"), fileAge1w)
-	// patch datatables js to fix conflict with Pico CSS (datatables buttons are
-	// styled as Pico CSS buttons which breaks the layout)
+	// patch datatables js to fix conflict with Blades CSS (datatables buttons are
+	// styled as Blades CSS buttons which breaks the layout)
 	// -> remove '.attr("role","button")' from datatables js
 	if content, err := os.ReadFile(download.Path("datatables", "dataTables.min.js")); err != nil {
 		panic(fmt.Errorf("while reading datatables js file: %w", err))
@@ -1463,7 +1557,7 @@ func main() {
 	js_files = append(js_files, utils.MustCopyHash(data.Path("static", "main.js"), "main-HASH.js", *outputDir))
 
 	css_files := make([]string, 0)
-	css_files = append(css_files, utils.MustCopyHash(download.Path("picocss/pico.css"), "pico-HASH.css", *outputDir))
+	css_files = append(css_files, utils.MustCopyHash(download.Path("blades/blades.css"), "blades-HASH.css", *outputDir))
 	css_files = append(css_files, utils.MustCopyHash(download.Path("leaflet/leaflet.css"), "leaflet-HASH.css", *outputDir))
 	css_files = append(css_files, utils.MustCopyHash(download.Path("sortable/sortable.min.css"), "sortable-HASH.css", *outputDir))
 	css_files = append(css_files, utils.MustCopyHash(data.Path("static", "style.css"), "style-HASH.css", *outputDir))
@@ -1527,6 +1621,7 @@ func main() {
 		Event:             nil,
 		Events:            events,
 		AlphabetEvents:    alphabetEventGroups(events),
+		CitiesWithout:     citiesWithout,
 		PlannedDataTermin: plannedDataTermin,
 		PlannedDataTest:   plannedDataTest,
 		PlannedDataOther:  plannedDataOther,

@@ -42,4 +42,13 @@
                     <li><a role="button" href="/info.html" {{if eq .Nav "info"}}class="secondary"{{end}}>Info</a></li>
                 </ul>
             </nav>
+            {{with .Breadcrumbs}}
+            <nav aria-label="breadcrumb">
+                <ul>
+                    {{range .}}
+                    <li>{{if .Url}}<a href="{{.Url}}">{{.Name}}</a>{{else}}<span aria-current="page">{{.Name}}</span>{{end}}</li>
+                    {{end}}
+                </ul>
+            </nav>
+            {{end}}
         </header>
